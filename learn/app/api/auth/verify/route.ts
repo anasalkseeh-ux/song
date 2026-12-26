@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { allowAuthAttempt } from "../../../../lib/security";
 import { SignJWT } from "jose";
 export const runtime = "nodejs";
-const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
+const hash=(s:string)=>createHmac("sha256",process.env.SESSION_SECRET!).update(s).digest("hex");
 export async function POST(req:Request){
  try{
   const {identifier,code,device}=await req.json();
@@ -11,6 +12,8 @@ export async function POST(req:Request){
   if(!value||!pin||!deviceId||deviceId.length>120)return NextResponse.json({error:"Enter your identifier, access code and device."},{status:400});
   if(!process.env.DATABASE_URL||!process.env.SESSION_SECRET)return NextResponse.json({error:"Authentication is not configured."},{status:503});
   const sql=neon(process.env.DATABASE_URL), isEmail=value.includes("@");
+  const ip=req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
+  if(!await allowAuthAttempt(sql,`verify:${ip}:${value}`,5,900))return NextResponse.json({error:"Too many sign-in attempts. Try again in 15 minutes."},{status:429,headers:{"Retry-After":"900"}});
   const users=isEmail?await sql`SELECT * FROM app_users WHERE email=${value} LIMIT 1`:await sql`SELECT * FROM app_users WHERE phone=${value} LIMIT 1`;
   const user=users[0];
   if(!user||user.status!=="approved")return NextResponse.json({error:"This account is not approved yet."},{status:403});
