@@ -17,7 +17,7 @@ export async function POST(req:Request){
   const {userId,action,expiresInHours=72}=await req.json();
   const sql=neon(process.env.DATABASE_URL!);
   if(action==="suspend"){await sql`UPDATE app_users SET status='suspended',updated_at=now() WHERE id=${userId}`;await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;return NextResponse.json({ok:true});}
-  if(action==="reset-device"){await sql`UPDATE trusted_devices SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;return NextResponse.json({ok:true});}
+  if(action==="reset-device"){await sql`UPDATE trusted_devices SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${userId} AND revoked_at IS NULL`;return NextResponse.json({ok:true});}
   if(action==="approve"){
    const users=await sql`UPDATE app_users SET status='approved',updated_at=now() WHERE id=${userId} RETURNING id`;
    if(!users[0])return NextResponse.json({error:"User not found"},{status:404});
