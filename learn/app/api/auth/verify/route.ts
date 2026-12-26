@@ -19,7 +19,7 @@ export async function POST(req:Request){
   const devices=await sql`SELECT id,device_public_key FROM trusted_devices WHERE user_id=${user.id} AND revoked_at IS NULL LIMIT 1`;
   let deviceRow=devices[0];
   if(deviceRow && deviceRow.device_public_key!==deviceId)return NextResponse.json({error:"This account is already linked to another device. Ask the administrator to reset it."},{status:403});
-  if(!deviceRow){const created=await sql`INSERT INTO trusted_devices(user_id,device_public_key,device_name,last_seen_at) VALUES(${user.id},${deviceId},'Browser device',now()) RETURNING id`;deviceRow=created[0];}
+  if(!deviceRow){const restored=await sql`UPDATE trusted_devices SET device_public_key=${deviceId},device_name='Browser device',last_seen_at=now(),revoked_at=NULL WHERE user_id=${user.id} RETURNING id`;if(restored[0])deviceRow=restored[0];else{const created=await sql`INSERT INTO trusted_devices(user_id,device_public_key,device_name,last_seen_at) VALUES(${user.id},${deviceId},'Browser device',now()) RETURNING id`;deviceRow=created[0];}}
   await sql`UPDATE access_codes SET used_at=now() WHERE id=${codes[0].id}`;
   await sql`UPDATE trusted_devices SET last_seen_at=now() WHERE id=${deviceRow.id}`;
   await sql`UPDATE app_users SET last_login_at=now(),updated_at=now() WHERE id=${user.id}`;
