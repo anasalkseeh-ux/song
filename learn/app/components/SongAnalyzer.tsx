@@ -20,9 +20,9 @@ export default function SongAnalyzer(){
    const source=offline.createBufferSource();source.buffer=buffer;source.connect(offline.destination);source.start(0);
    setStatus("Converting audio to the model's mono 22.05 kHz format…");
    const resampled=await offline.startRendering();
-   const [{BasicPitch,outputToNotesPoly,noteFramesToTime,addPitchBendsToNoteEvents},{tf}]=await Promise.all([
-    import("@spotify/basic-pitch"),import("@tensorflow/tfjs")
-   ]);
+   const [pitchModule,tfModule]=await Promise.all([import("@spotify/basic-pitch"),import("@tensorflow/tfjs")]);
+   const {BasicPitch,outputToNotesPoly,noteFramesToTime,addPitchBendsToNoteEvents}=pitchModule;
+   const tf=tfModule.default;
    setStatus("Loading neural transcription model…");await tf.ready();
    const modelUrl="https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/model/model.json";
    const basicPitch=new BasicPitch(modelUrl);
