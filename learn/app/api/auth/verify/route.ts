@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { SignJWT } from "jose";
 export const runtime = "nodejs";
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
@@ -24,6 +24,8 @@ export async function POST(req:Request){
   await sql`UPDATE trusted_devices SET last_seen_at=now() WHERE id=${deviceRow.id}`;
   await sql`UPDATE app_users SET last_login_at=now(),updated_at=now() WHERE id=${user.id}`;
   const token=await new SignJWT({sub:user.id,device:deviceRow.id,role:user.role}).setProtectedHeader({alg:"HS256"}).setIssuedAt().setExpirationTime("30d").sign(new TextEncoder().encode(process.env.SESSION_SECRET));
+  await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${user.id} AND revoked_at IS NULL`;
+  await sql`INSERT INTO user_sessions(user_id,device_id,session_token_hash,expires_at) VALUES(${user.id},${deviceRow.id},${hash(token)},now()+interval '30 days')`;
   const response=NextResponse.json({user:{id:user.id,name:user.full_name||value,role:user.role},device:deviceId});
   response.cookies.set("learn_session",token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/",maxAge:60*60*24*30});
   return response;
