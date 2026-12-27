@@ -7,8 +7,8 @@ export async function POST(req: Request) {
   const { identifier } = await req.json();
   const value = String(identifier || "").trim().toLowerCase();
   const isEmail = value.includes("@");
-  const validEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
-  const validPhone = /^\\+?[0-9][0-9\\s().-]{6,24}$/.test(value);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  const validPhone = /^\+?[0-9][0-9\s().-]{6,24}$/.test(value);
   if (!value || value.length > 180 || (isEmail ? !validEmail : !validPhone)) return NextResponse.json({error:"Enter a valid email or phone number."},{status:400});
   if (!process.env.DATABASE_URL) return NextResponse.json({error:"Server database is not configured."},{status:503});
   const sql = neon(process.env.DATABASE_URL);
