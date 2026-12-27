@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { jwtVerify } from "jose";
 import { neon } from "@neondatabase/serverless";
 export const runtime="nodejs";
+const hash=(s:string)=>createHmac("sha256",process.env.SESSION_SECRET!).update(s).digest("hex");
 export async function GET(){
  try{
   const token=(await cookies()).get("learn_session")?.value;
@@ -15,7 +16,7 @@ export async function GET(){
   if(!u||u.status!=="approved")return NextResponse.json({user:null},{status:401});
   const d=await sql`SELECT id FROM trusted_devices WHERE id=${payload.device as string} AND user_id=${u.id} AND revoked_at IS NULL LIMIT 1`;
   if(!d[0])return NextResponse.json({user:null},{status:401});
-  const tokenHash=createHash("sha256").update(token).digest("hex");
+  const tokenHash=hash(token);
   const session=await sql`SELECT id FROM user_sessions WHERE session_token_hash=${tokenHash} AND user_id=${u.id} AND device_id=${payload.device as string} AND revoked_at IS NULL AND expires_at>now() LIMIT 1`;
   if(!session[0])return NextResponse.json({user:null},{status:401});
   return NextResponse.json({user:{id:u.id,name:u.full_name||u.email||u.phone,role:u.role}});
